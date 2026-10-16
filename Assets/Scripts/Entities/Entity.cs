@@ -51,7 +51,6 @@ public abstract class Entity : MonoBehaviour
 
     protected void FaceDirection(float direction)
     {
-        // flipX = true membalik gambar dari arah aslinya, jadi hasilnya tergantung arah hadap sprite.
         if (direction > 0.01f) spriteRenderer.flipX = !spriteFacesRight;
         else if (direction < -0.01f) spriteRenderer.flipX = spriteFacesRight;
     }

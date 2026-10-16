@@ -7,13 +7,6 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Tilemaps;
 
-/// <summary>
-/// Menyusun scene Level1 dari aset Kenney "Pixel Platformer" (CC0) di Assets/Art/Kenney.
-/// - Sprite: diimpor sebagai pixel art (Point filter, 18 PPU, tanpa kompresi).
-/// - Animasi: Animation Clip + Animator Controller untuk Player, Slime, Coin, dan Flag.
-/// - World: Tilemap (Ground, OneWayPlatforms, Decor) dengan Tile asset di Assets/Tiles.
-/// Jalankan lewat menu Tools > Platformer > Build Level Scene.
-/// </summary>
 public static class GameSceneBuilder
 {
     const string KenneyDir = "Assets/Art/Kenney";
@@ -22,8 +15,6 @@ public static class GameSceneBuilder
     const string PhysicsDir = "Assets/Physics";
     const string ScenePath = "Assets/Scenes/Level1.unity";
 
-    // Semua tile Kenney berukuran 18 px, jadi 18 PPU = 1 tile per 1 unit (sama dengan 1 cell Grid).
-    // Karakter berukuran 24 px, jadi tingginya 1.33 unit dengan kerapatan piksel yang sama.
     const int PixelsPerUnit = 18;
     const float CharacterHalfHeight = 24f / PixelsPerUnit * 0.5f;
 
@@ -76,7 +67,6 @@ public static class GameSceneBuilder
         CreateTiles(art);
         if (missingSprites.Count > 0)
         {
-            // Berhenti sebelum menyentuh scene, supaya Level1.unity yang lama tidak rusak.
             string list = string.Join("\n", missingSprites.GetRange(0, Mathf.Min(5, missingSprites.Count)));
             EditorUtility.DisplayDialog("Platformer",
                 $"{missingSprites.Count} sprite gagal dimuat, scene tidak dibuat.\n\n{list}\n\nDetail lengkap ada di Console.", "OK");
@@ -91,8 +81,6 @@ public static class GameSceneBuilder
         Debug.Log("[GameSceneBuilder] Level1 berhasil dibuat di " + ScenePath);
         return true;
     }
-
-    // ------------------------------------------------------------------ Sprites
 
     static ArtSet LoadArt()
     {
@@ -125,7 +113,6 @@ public static class GameSceneBuilder
         return a;
     }
 
-    /// <summary>Mengatur import setting PNG sebagai sprite pixel art lalu memuat sprite-nya.</summary>
     static Sprite LoadSprite(string name, Vector2 pivot)
     {
         string path = $"{KenneyDir}/{name}.png";
@@ -157,7 +144,6 @@ public static class GameSceneBuilder
         var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
         if (sprite == null)
         {
-            // Beberapa versi Unity menyimpan sprite Single sebagai sub-asset, jadi cari juga di sana.
             foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
                 if (asset is Sprite s) { sprite = s; break; }
         }
@@ -189,8 +175,6 @@ public static class GameSceneBuilder
         missingSprites.Add($"{path}: {reason}");
         Debug.LogError($"[GameSceneBuilder] Sprite gagal dimuat: {path}. {reason}");
     }
-
-    // --------------------------------------------------------------- Animation
 
     static void CreateAnimations(ArtSet a)
     {
@@ -285,8 +269,6 @@ public static class GameSceneBuilder
         return ctrl;
     }
 
-    // ------------------------------------------------------------------- Tiles
-
     static void CreateTiles(ArtSet a)
     {
         var center = new Vector2(0.5f, 0.5f);
@@ -321,7 +303,6 @@ public static class GameSceneBuilder
             a.decor[name] = GetOrCreateTile($"{TileDir}/Decor/{name}.asset", LoadSprite("Decor/" + name, center), Tile.ColliderType.None);
     }
 
-    /// <summary>Tile asset dipakai ulang (GUID tetap) supaya scene lain yang di-paint manual tidak rusak saat rebuild.</summary>
     static Tile GetOrCreateTile(string path, Sprite sprite, Tile.ColliderType colliderType)
     {
         var tile = AssetDatabase.LoadAssetAtPath<Tile>(path);
@@ -337,10 +318,6 @@ public static class GameSceneBuilder
         return tile;
     }
 
-    // ------------------------------------------------------------- Level data
-    // Semua angka dalam unit = cell Grid. Permukaan tanah/platform selalu di bilangan bulat.
-
-    /// <summary>(xMin, xMax, topY): cell x dari xMin s.d. xMax-1, tanah setinggi topY.</summary>
     static readonly Vector3Int[] GroundSegments =
     {
         new Vector3Int(-30, 22, 0),
@@ -352,7 +329,6 @@ public static class GameSceneBuilder
         new Vector3Int(95, 140, 2),
     };
 
-    /// <summary>(xMin, xMax, topY) untuk one-way platform awan.</summary>
     static readonly Vector3Int[] Platforms =
     {
         new Vector3Int(6, 10, 2),
@@ -393,7 +369,6 @@ public static class GameSceneBuilder
     static readonly Vector2[] HealthPotions = { new Vector2(31, 2.8f), new Vector2(60, 2.8f), new Vector2(87, 5.8f) };
     static readonly Vector2[] SpeedBoosts = { new Vector2(43, 0.9f), new Vector2(97, 2.9f) };
 
-    /// <summary>(x, permukaan tempat berdiri, jarak patroli).</summary>
     static readonly Vector3[] Enemies =
     {
         new Vector3(18f, 0f, 2.5f),
@@ -408,7 +383,6 @@ public static class GameSceneBuilder
         new Vector3(114f, 2f, 2f),
     };
 
-    /// <summary>Dekorasi di atas tanah: (cell x, nama tile). Tinggi otomatis mengikuti permukaan tanah.</summary>
     static readonly (int x, string tile)[] DecorItems =
     {
         (-12, "Pine"), (-8, "Sprout_Tall"), (-7, "Sprout_Small"), (-6, "Sign_Arrow"),
@@ -422,8 +396,6 @@ public static class GameSceneBuilder
     static readonly Vector2 WorldMin = new Vector2(-14f, -4f);
     static readonly Vector2 WorldMax = new Vector2(124f, 20f);
     static Vector3 PlayerSpawn => new Vector3(-10f, CharacterHalfHeight + 0.05f, 0f);
-
-    // ------------------------------------------------------------------- Scene
 
     static void BuildScene(ArtSet a)
     {
@@ -441,7 +413,6 @@ public static class GameSceneBuilder
         prb.freezeRotation = true;
         prb.interpolation = RigidbodyInterpolation2D.Interpolate;
         prb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-        // Collider pas dengan badan astronot (kaki di bawah sprite, helm sedikit dimaafkan).
         const float playerColliderHeight = 1.15f;
         var pcol = player.AddComponent<CapsuleCollider2D>();
         pcol.size = new Vector2(0.75f, playerColliderHeight);
@@ -491,12 +462,10 @@ public static class GameSceneBuilder
         var root = new GameObject("Background").transform;
         float band = 24f / PixelsPerUnit;
 
-        // Lapisan jauh: awan putih + kabut, bergerak paling lambat terhadap dunia.
         var far = CreateParallaxLayer("Clouds_Far", root, 0.85f, new Vector3(0f, 2.5f, 0f));
         CreateTiled("Clouds", far, a.bgClouds, new Vector2(130f, band), Vector3.zero, SortClouds, 2f);
         CreateTiled("Fog", far, a.bgFill, new Vector2(130f, 6f), Vector3.zero, SortClouds, 2f);
 
-        // Lapisan dekat: siluet pohon, bergerak lebih cepat dari awan.
         var near = CreateParallaxLayer("Trees_Near", root, 0.6f, new Vector3(0f, 2.8f, 0f));
         CreateTiled("Trees", near, a.bgTrees, new Vector2(130f, band), Vector3.zero, SortMountains, 2f);
         CreateTiled("Fog", near, a.bgFill, new Vector2(130f, 6f), Vector3.zero, SortMountains, 2f);
@@ -515,7 +484,6 @@ public static class GameSceneBuilder
     {
         var world = new GameObject("World").transform;
 
-        // ---- Tilemap: Grid berisi 3 layer (Ground, OneWayPlatforms, Decor)
         var gridGo = new GameObject("Grid");
         gridGo.transform.SetParent(world, false);
         gridGo.AddComponent<Grid>().cellSize = new Vector3(1f, 1f, 0f);
@@ -558,7 +526,6 @@ public static class GameSceneBuilder
         CreateWall(world, "Wall_Left", WorldMin.x - 0.5f);
         CreateWall(world, "Wall_Right", WorldMax.x + 0.5f);
 
-        // ---- Consumables
         var items = new GameObject("Consumables").transform;
         items.SetParent(world, false);
         foreach (var c in Coins)
@@ -571,7 +538,6 @@ public static class GameSceneBuilder
         foreach (var s in SpeedBoosts)
             SetFields(CreateConsumable<SpeedBoost>("SpeedBoost", items, a.gem, s, 0.4f).GetComponent<SpeedBoost>(), ("scoreValue", 25));
 
-        // ---- Enemies (slime biru Kenney)
         var enemies = new GameObject("Enemies").transform;
         enemies.SetParent(world, false);
         const float slimeColliderHeight = 0.7f;
@@ -598,7 +564,6 @@ public static class GameSceneBuilder
                 ("squashedSprite", a.slimeSquashed));
         }
 
-        // ---- Goal: tiang 2 tile + bendera beranimasi
         var goal = new GameObject("Goal");
         goal.transform.SetParent(world, false);
         goal.transform.position = new Vector3(GoalPosition.x, GoalPosition.y, 0f);
@@ -622,13 +587,11 @@ public static class GameSceneBuilder
         renderer.sortingOrder = sortingOrder;
         if (solid)
         {
-            // Rigidbody static dulu, supaya CompositeCollider2D tidak menambah Rigidbody dynamic sendiri.
             go.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Static;
         }
         return map;
     }
 
-    /// <summary>TilemapCollider2D digabung CompositeCollider2D jadi satu bentuk mulus (tanpa celah antar tile).</summary>
     static void AddSolidCollider(GameObject go, bool oneWay)
     {
         var tilemapCollider = go.AddComponent<TilemapCollider2D>();
@@ -644,7 +607,6 @@ public static class GameSceneBuilder
         effector.surfaceArc = 160f;
     }
 
-    /// <summary>Auto-tiling sederhana: pilih tile berdasarkan tetangga atas/bawah/kiri/kanan.</summary>
     static Tile PickTerrainTile(TerrainTiles t, HashSet<Vector2Int> solid, Vector2Int c)
     {
         bool up = solid.Contains(c + Vector2Int.up);
