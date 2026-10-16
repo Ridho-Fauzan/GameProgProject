@@ -98,7 +98,6 @@ public class Enemy : Entity
         if (GameManager.Instance != null) GameManager.Instance.AddScore(stompScore);
         bodyCollider.enabled = false;
         rb.simulated = false;
-        // Animator dimatikan supaya tidak menimpa sprite "gepeng" di frame berikutnya.
         if (animator != null) animator.enabled = false;
         if (squashedSprite != null) spriteRenderer.sprite = squashedSprite;
         StartCoroutine(SquashAndDestroy());
