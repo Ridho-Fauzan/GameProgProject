@@ -6,6 +6,8 @@ public abstract class Entity : MonoBehaviour
     [Header("Entity Stats")]
     [SerializeField] protected int maxHealth = 3;
     [SerializeField] protected float moveSpeed = 5f;
+    [Tooltip("Centang kalau gambar sprite aslinya menghadap ke kanan. Sprite Kenney menghadap ke kiri.")]
+    [SerializeField] protected bool spriteFacesRight = true;
 
     protected Rigidbody2D rb;
     protected SpriteRenderer spriteRenderer;
@@ -49,7 +51,8 @@ public abstract class Entity : MonoBehaviour
 
     protected void FaceDirection(float direction)
     {
-        if (direction > 0.01f) spriteRenderer.flipX = false;
-        else if (direction < -0.01f) spriteRenderer.flipX = true;
+        // flipX = true membalik gambar dari arah aslinya, jadi hasilnya tergantung arah hadap sprite.
+        if (direction > 0.01f) spriteRenderer.flipX = !spriteFacesRight;
+        else if (direction < -0.01f) spriteRenderer.flipX = spriteFacesRight;
     }
 }
