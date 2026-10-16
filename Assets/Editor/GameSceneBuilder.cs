@@ -452,6 +452,7 @@ public static class GameSceneBuilder
         SetFields(playerComp,
             ("moveSpeed", 6f),
             ("maxHealth", 3),
+            ("spriteFacesRight", false),
             ("groundCheckOffset", new Vector2(0f, -CharacterHalfHeight)),
             ("groundCheckSize", new Vector2(0.6f, 0.12f)));
 
@@ -590,6 +591,7 @@ public static class GameSceneBuilder
             var enemy = go.AddComponent<Enemy>();
             SetFields(enemy,
                 ("maxHealth", 1),
+                ("spriteFacesRight", false),
                 ("moveSpeed", 1.6f),
                 ("patrolDistance", e.z),
                 ("startMovingRight", i % 2 == 0),
