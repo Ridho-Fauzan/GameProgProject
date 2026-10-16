@@ -14,6 +14,10 @@ public class Enemy : Entity
     [SerializeField] int stompScore = 50;
     [SerializeField] float stompThreshold = 0.35f;
 
+    [Header("Visual")]
+    [Tooltip("Sprite yang dipakai saat musuh diinjak (opsional).")]
+    [SerializeField] Sprite squashedSprite;
+
     readonly List<RaycastHit2D> rayHits = new List<RaycastHit2D>();
     readonly List<Collider2D> overlapHits = new List<Collider2D>();
     ContactFilter2D solidFilter;
@@ -94,7 +98,9 @@ public class Enemy : Entity
         if (GameManager.Instance != null) GameManager.Instance.AddScore(stompScore);
         bodyCollider.enabled = false;
         rb.simulated = false;
-        if (animator != null) animator.speed = 0f;
+        // Animator dimatikan supaya tidak menimpa sprite "gepeng" di frame berikutnya.
+        if (animator != null) animator.enabled = false;
+        if (squashedSprite != null) spriteRenderer.sprite = squashedSprite;
         StartCoroutine(SquashAndDestroy());
     }
 

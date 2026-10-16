@@ -169,3 +169,7 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Pixel art Kenney (Assets/Art/Kenney) berukuran sangat kecil (< 1 KB per file),
+# jadi disimpan langsung di Git tanpa LFS. Aturan ini menimpa "*.png lfs" di atas.
+Assets/Art/Kenney/** -filter -diff -merge binary

@@ -1,19 +1,19 @@
 # Pixel Runner
 
-Game platformer 2D sederhana untuk Project Kelompok Game Programming. Dibuat dengan Unity 6 (URP 2D). Semua sprite pixel art digambar lewat kode, jadi tidak ada aset dari luar.
+Game platformer 2D sederhana untuk Project Kelompok Game Programming. Dibuat dengan Unity 6 (URP 2D). Grafisnya memakai [Pixel Platformer](https://kenney.nl/assets/pixel-platformer) dari Kenney (lisensi CC0), dan level-nya disusun dengan **Tilemap**.
 
-Pemain berlari dari kiri ke kanan, mengumpulkan koin, menghindari atau menginjak slime, lalu menyentuh bendera di ujung level.
+Pemain (astronot hijau) berlari dari kiri ke kanan, mengumpulkan koin, menghindari atau menginjak slime biru, lalu menyentuh bendera di ujung level.
 
 ## Kriteria Pengumpulan
 
 | No | Kriteria | Implementasi | File |
 |---|---|---|---|
-| 1 | Animation | Animator Controller player dengan state Idle, Run, Jump, Fall. Slime dan koin punya animasi loop. Ada efek saat item diambil dan musuh diinjak | `Assets/Animations/`, `Player.cs` (`UpdateAnimator`), `Consumable.cs`, `Enemy.cs` |
-| 2 | World Design | Level dengan tanah, jurang, tanjakan, one-way platform, pohon, semak, serta background 3 lapis (gunung, bukit, awan) dengan efek parallax | `GameSceneBuilder.cs` (`BuildLevel`, `BuildBackground`), `ParallaxLayer.cs` |
+| 1 | Animation | Animation Clip berbasis sprite + Animator Controller. Player punya state Idle, Run, Jump, Fall dengan transisi dari parameter `Speed`, `IsGrounded`, `VelocityY`. Slime, koin, dan bendera punya animasi loop. Slime berganti sprite gepeng saat diinjak | `Assets/Animations/`, `Player.cs` (`UpdateAnimator`), `Consumable.cs`, `Enemy.cs` |
+| 2 | World Design | Level dari **Tilemap** dengan 3 layer di satu Grid: `Ground` (TilemapCollider2D + CompositeCollider2D), `OneWayPlatforms` (awan, PlatformEffector2D), dan `Decor` (tanpa collider). Ada jurang, tanjakan, pohon, jamur, papan arah, serta background 2 lapis (awan dan siluet pohon) dengan efek parallax | `GameSceneBuilder.cs` (`BuildLevel`, `BuildBackground`), `Assets/Tiles/`, `ParallaxLayer.cs` |
 | 3 | Moving Character | Jalan kiri/kanan, lompat dengan gravitasi, coyote time, jump buffer, tinggi lompatan variabel, knockback, respawn saat jatuh | `Player.cs` |
 | 4 | Camera Moving | Kamera mengikuti player dengan smoothing, look-ahead ke arah lari, dan dibatasi di dalam world | `CameraFollow.cs` |
 | 5 | Class Inheritance | `Entity` (abstract) diturunkan ke `Player` dan `Enemy`. `Consumable` (abstract) diturunkan ke `Coin`, `HealthPotion`, `SpeedBoost` | `Entity.cs`, `Consumable.cs` dan turunannya |
-| 6 | Consumable Object | 45 koin (+skor), 3 hati (+1 HP), 2 petir (lari 1.6x selama 5 detik) | `Assets/Scripts/Consumables/` |
+| 6 | Consumable Object | 45 koin (+skor), 3 hati (+1 HP), 2 permata biru (lari 1.6x selama 5 detik) | `Assets/Scripts/Consumables/` |
 
 ## Class Inheritance
 
@@ -76,10 +76,10 @@ classDiagram
 ## Cara Menjalankan
 
 1. Buka folder project ini lewat Unity Hub dengan Unity **6000.3.20f1** (atau Unity 6.3 lain).
-2. Buka scene `Assets/Scenes/Level1.unity`.
+2. Jalankan menu **Tools > Platformer > Build Level Scene**. Menu ini mengatur import sprite, membuat Tile dan animasi, lalu menyusun ulang `Assets/Scenes/Level1.unity`.
 3. Tekan **Play**.
 
-Kalau scene atau aset hasil generate rusak atau terhapus, buat ulang lewat menu **Tools > Platformer > Build Level Scene**.
+Langkah 2 wajib dijalankan sekali setelah pull versi baru, dan setiap kali data level di `GameSceneBuilder.cs` diubah.
 
 ## Kontrol
 
@@ -101,7 +101,7 @@ Gamepad juga didukung (stick kiri / D-pad untuk jalan, tombol bawah untuk lompat
 | Aksi | Skor |
 |---|---|
 | Ambil koin | 10 |
-| Ambil hati / petir | 25 |
+| Ambil hati / permata | 25 |
 | Injak slime | 50 |
 | Menyelesaikan level | 1000 + (300 - detik) x 5 |
 
@@ -110,11 +110,11 @@ Gamepad juga didukung (stick kiri / D-pad untuk jalan, tombol bawah untuk lompat
 ```
 Assets/
 ├── Animations/          Animation clip dan Animator Controller (hasil generate)
-├── Art/Generated/       Sprite PNG (hasil generate)
+├── Art/Kenney/          Sprite Kenney Pixel Platformer (Terrain, Decor, Items, Characters, Background)
 ├── Editor/
-│   ├── GameSceneBuilder.cs   Generator sprite, animasi, dan scene Level1
-│   ├── GameArt.cs            Gambar pixel art semua objek
-│   └── PixelCanvas.cs        Helper menggambar pixel
+│   └── GameSceneBuilder.cs   Import sprite, Tile, animasi, dan penyusun scene Level1
+├── Physics/             NoFriction (PhysicsMaterial2D)
+├── Tiles/               Tile asset untuk Tilemap / Tile Palette (Terrain, Decor)
 ├── Scenes/
 │   └── Level1.unity     Scene utama game
 └── Scripts/
@@ -125,9 +125,23 @@ Assets/
     └── World/           ParallaxLayer, Goal
 ```
 
-Data level (posisi tanah, platform, koin, musuh) ada di bagian atas `BuildScene` pada `GameSceneBuilder.cs`. Ubah angkanya lalu jalankan ulang menu **Build Level Scene** untuk mendesain ulang level.
+## Mengedit Level
 
-Untuk mengganti sprite dengan gambar sendiri, timpa file PNG di `Assets/Art/Generated/` dengan nama yang sama. Perhatikan bahwa menjalankan **Build Level Scene** akan menggambar ulang PNG tersebut.
+**Lewat kode.** Data level (`GroundSegments`, `Platforms`, `Coins`, `Enemies`, `DecorItems`) ada di `GameSceneBuilder.cs`. Satuannya cell Grid (1 tile = 1 unit). Tile tanah dipilih otomatis dari tetangganya (rumput di atas, tepi kiri/kanan, dasar), jadi cukup tentukan rentang x dan tinggi permukaan.
+
+**Lewat Tile Palette.** Untuk menggambar tile manual:
+
+1. Buka **Window > 2D > Tile Palette**, pilih **Create New Palette**, simpan di `Assets/Tiles/`.
+2. Drag folder `Assets/Tiles/Terrain` dan `Assets/Tiles/Decor` ke jendela palette.
+3. Pilih Tilemap tujuan (`Ground`, `OneWayPlatforms`, atau `Decor`) di **Active Tilemap**, lalu paint di Scene view.
+
+Menjalankan **Build Level Scene** akan menyusun ulang `Level1.unity`, jadi hasil paint manual di scene itu akan tertimpa. Simpan desain manual sebagai scene terpisah, atau pindahkan angkanya ke data di `GameSceneBuilder.cs`. Tile asset di `Assets/Tiles/` tidak dibuat ulang, jadi scene lain yang memakainya tetap aman.
+
+Untuk mengganti sprite, timpa PNG di `Assets/Art/Kenney/` dengan nama yang sama (ukuran tile 18 px, karakter 24 px).
+
+## Kredit
+
+- Grafis: [Pixel Platformer](https://kenney.nl/assets/pixel-platformer) oleh [Kenney](https://kenney.nl), lisensi CC0 (lihat `Assets/Art/Kenney/License.txt`). Background diolah dari tile background paket yang sama.
 
 ## Teknologi
 
