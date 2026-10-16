@@ -5,26 +5,54 @@ using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Tilemaps;
 
+/// <summary>
+/// Menyusun scene Level1 dari aset Kenney "Pixel Platformer" (CC0) di Assets/Art/Kenney.
+/// - Sprite: diimpor sebagai pixel art (Point filter, 18 PPU, tanpa kompresi).
+/// - Animasi: Animation Clip + Animator Controller untuk Player, Slime, Coin, dan Flag.
+/// - World: Tilemap (Ground, OneWayPlatforms, Decor) dengan Tile asset di Assets/Tiles.
+/// Jalankan lewat menu Tools > Platformer > Build Level Scene.
+/// </summary>
 public static class GameSceneBuilder
 {
-    const string ArtDir = "Assets/Art/Generated";
+    const string KenneyDir = "Assets/Art/Kenney";
     const string AnimDir = "Assets/Animations";
+    const string TileDir = "Assets/Tiles";
+    const string PhysicsDir = "Assets/Physics";
     const string ScenePath = "Assets/Scenes/Level1.unity";
-    const int PixelsPerUnit = 16;
 
-    const int SortClouds = -40, SortMountains = -30, SortHills = -20, SortDecor = -5;
+    // Semua tile Kenney berukuran 18 px, jadi 18 PPU = 1 tile per 1 unit (sama dengan 1 cell Grid).
+    // Karakter berukuran 24 px, jadi tingginya 1.33 unit dengan kerapatan piksel yang sama.
+    const int PixelsPerUnit = 18;
+    const float CharacterHalfHeight = 24f / PixelsPerUnit * 0.5f;
+
+    const int SortClouds = -40, SortMountains = -30, SortDecor = -5;
     const int SortGround = 0, SortItems = 5, SortEnemy = 8, SortPlayer = 10;
 
-    static readonly Color SkyColor = new Color(0.53f, 0.79f, 0.96f);
+    const int GroundBottomY = -6;
+
+    static readonly Color SkyColor = new Color32(223, 246, 245, 255);
 
     class ArtSet
     {
-        public Sprite[] playerIdle, playerRun, slimeWalk, coinSpin;
-        public Sprite playerJump, playerFall, heart, bolt;
-        public Sprite grass, dirt, platform, mountains, hills, cloud, bush, tree, flag;
-        public RuntimeAnimatorController playerController, slimeController, coinController;
+        public Sprite[] playerFrames, slimeFrames, coinFrames, flagFrames;
+        public Sprite slimeSquashed, heart, gem, flagPole;
+        public Sprite bgClouds, bgTrees, bgFill;
+        public RuntimeAnimatorController playerController, slimeController, coinController, flagController;
         public PhysicsMaterial2D noFriction;
+        public TerrainTiles terrain;
+        public Dictionary<string, Tile> decor;
+    }
+
+    class TerrainTiles
+    {
+        public Tile grassSingle, grassStripLeft, grassStripMid, grassStripRight;
+        public Tile grassColumn, grassTopLeft, grassTop, grassTopRight;
+        public Tile[] dirtFill;
+        public Tile dirtColumn, dirtLeft, dirtRight;
+        public Tile dirtColumnBottom, dirtBottomLeft, dirtBottom, dirtBottomRight;
+        public Tile cloudLeft, cloudMid, cloudRight, cloudSingle;
     }
 
     [MenuItem("Tools/Platformer/Build Level Scene")]
@@ -37,12 +65,15 @@ public static class GameSceneBuilder
 
     public static void Build()
     {
-        EnsureFolder(ArtDir);
         EnsureFolder(AnimDir);
+        EnsureFolder(TileDir + "/Terrain");
+        EnsureFolder(TileDir + "/Decor");
+        EnsureFolder(PhysicsDir);
         EnsureFolder("Assets/Scenes");
 
-        var art = CreateArt();
+        var art = LoadArt();
         CreateAnimations(art);
+        CreateTiles(art);
         BuildScene(art);
 
         PlayerSettings.productName = "Pixel Runner";
@@ -51,55 +82,51 @@ public static class GameSceneBuilder
         Debug.Log("[GameSceneBuilder] Level1 berhasil dibuat di " + ScenePath);
     }
 
-    static ArtSet CreateArt()
+    // ------------------------------------------------------------------ Sprites
+
+    static ArtSet LoadArt()
     {
         var a = new ArtSet();
         var center = new Vector2(0.5f, 0.5f);
         var bottom = new Vector2(0.5f, 0f);
+        var top = new Vector2(0.5f, 1f);
 
-        a.playerIdle = SaveFrames("Player_Idle", GameArt.PlayerIdle(), center);
-        a.playerRun = SaveFrames("Player_Run", GameArt.PlayerRun(), center);
-        a.playerJump = SaveSprite("Player_Jump", GameArt.PlayerJump(), center);
-        a.playerFall = SaveSprite("Player_Fall", GameArt.PlayerFall(), center);
-        a.slimeWalk = SaveFrames("Slime_Walk", GameArt.SlimeWalk(), center);
-        a.coinSpin = SaveFrames("Coin_Spin", GameArt.CoinSpin(), center);
-        a.heart = SaveSprite("Heart", GameArt.Heart(), center);
-        a.bolt = SaveSprite("Bolt", GameArt.Bolt(), center);
+        a.playerFrames = new[] { LoadSprite("Characters/Player_0", center), LoadSprite("Characters/Player_1", center) };
+        a.slimeFrames = new[] { LoadSprite("Characters/Slime_0", center), LoadSprite("Characters/Slime_1", center) };
+        a.slimeSquashed = LoadSprite("Characters/Slime_Squashed", center);
 
-        a.grass = SaveSprite("Tile_Grass", GameArt.GrassTile(), center);
-        a.dirt = SaveSprite("Tile_Dirt", GameArt.DirtTile(), center);
-        a.platform = SaveSprite("Tile_Platform", GameArt.PlatformTile(), center);
-        a.mountains = SaveSprite("BG_Mountains", GameArt.Mountains(), bottom);
-        a.hills = SaveSprite("BG_Hills", GameArt.Hills(), bottom);
-        a.cloud = SaveSprite("BG_Cloud", GameArt.Cloud(), center);
-        a.bush = SaveSprite("Decor_Bush", GameArt.Bush(), bottom);
-        a.tree = SaveSprite("Decor_Tree", GameArt.Tree(), bottom);
-        a.flag = SaveSprite("Goal_Flag", GameArt.Flag(), bottom);
+        a.coinFrames = new[] { LoadSprite("Items/Coin_0", center), LoadSprite("Items/Coin_1", center) };
+        a.heart = LoadSprite("Items/Heart", center);
+        a.gem = LoadSprite("Items/Gem", center);
+        a.flagFrames = new[] { LoadSprite("Items/Flag_0", bottom), LoadSprite("Items/Flag_1", bottom) };
+        a.flagPole = LoadSprite("Items/Flag_Pole", bottom);
 
-        string matPath = ArtDir + "/NoFriction.physicsMaterial2D";
-        AssetDatabase.DeleteAsset(matPath);
-        a.noFriction = new PhysicsMaterial2D("NoFriction") { friction = 0f, bounciness = 0f };
-        AssetDatabase.CreateAsset(a.noFriction, matPath);
+        a.bgClouds = LoadSprite("Background/BG_Clouds", bottom);
+        a.bgTrees = LoadSprite("Background/BG_Trees", bottom);
+        a.bgFill = LoadSprite("Background/BG_Fill", top);
 
+        string matPath = PhysicsDir + "/NoFriction.physicsMaterial2D";
+        a.noFriction = AssetDatabase.LoadAssetAtPath<PhysicsMaterial2D>(matPath);
+        if (a.noFriction == null)
+        {
+            a.noFriction = new PhysicsMaterial2D("NoFriction") { friction = 0f, bounciness = 0f };
+            AssetDatabase.CreateAsset(a.noFriction, matPath);
+        }
         return a;
     }
 
-    static Sprite[] SaveFrames(string name, PixelCanvas[] frames, Vector2 pivot)
+    /// <summary>Mengatur import setting PNG sebagai sprite pixel art lalu memuat sprite-nya.</summary>
+    static Sprite LoadSprite(string name, Vector2 pivot)
     {
-        var sprites = new Sprite[frames.Length];
-        for (int i = 0; i < frames.Length; i++) sprites[i] = SaveSprite($"{name}_{i}", frames[i], pivot);
-        return sprites;
-    }
-
-    static Sprite SaveSprite(string name, PixelCanvas canvas, Vector2 pivot)
-    {
-        string path = $"{ArtDir}/{name}.png";
-        var tex = canvas.ToTexture();
-        File.WriteAllBytes(path, tex.EncodeToPNG());
-        Object.DestroyImmediate(tex);
-
+        string path = $"{KenneyDir}/{name}.png";
         AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer == null)
+        {
+            Debug.LogError($"[GameSceneBuilder] Sprite tidak ditemukan: {path}");
+            return null;
+        }
+
         importer.textureType = TextureImporterType.Sprite;
         importer.spriteImportMode = SpriteImportMode.Single;
         importer.spritePixelsPerUnit = PixelsPerUnit;
@@ -120,12 +147,14 @@ public static class GameSceneBuilder
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
 
+    // --------------------------------------------------------------- Animation
+
     static void CreateAnimations(ArtSet a)
     {
-        var idle = CreateSpriteClip("Player_Idle", a.playerIdle, 3f, true);
-        var run = CreateSpriteClip("Player_Run", a.playerRun, 10f, true);
-        var jump = CreateSpriteClip("Player_Jump", new[] { a.playerJump }, 10f, false);
-        var fall = CreateSpriteClip("Player_Fall", new[] { a.playerFall }, 10f, false);
+        var idle = CreateSpriteClip("Player_Idle", a.playerFrames, 2f, true);
+        var run = CreateSpriteClip("Player_Run", a.playerFrames, 8f, true);
+        var jump = CreateSpriteClip("Player_Jump", new[] { a.playerFrames[1] }, 10f, false);
+        var fall = CreateSpriteClip("Player_Fall", new[] { a.playerFrames[0] }, 10f, false);
 
         string path = AnimDir + "/Player.controller";
         AssetDatabase.DeleteAsset(path);
@@ -160,8 +189,9 @@ public static class GameSceneBuilder
         Instant(sFall.AddTransition(sIdle)).AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
 
         a.playerController = ctrl;
-        a.slimeController = CreateSingleStateController("Slime", CreateSpriteClip("Slime_Walk", a.slimeWalk, 4f, true));
-        a.coinController = CreateSingleStateController("Coin", CreateSpriteClip("Coin_Spin", a.coinSpin, 8f, true));
+        a.slimeController = CreateSingleStateController("Slime", CreateSpriteClip("Slime_Walk", a.slimeFrames, 4f, true));
+        a.coinController = CreateSingleStateController("Coin", CreateSpriteClip("Coin_Spin", a.coinFrames, 5f, true));
+        a.flagController = CreateSingleStateController("Flag", CreateSpriteClip("Flag_Wave", a.flagFrames, 4f, true));
     }
 
     static AnimatorStateTransition Instant(AnimatorStateTransition t)
@@ -212,78 +242,145 @@ public static class GameSceneBuilder
         return ctrl;
     }
 
-    static readonly Vector3[] GroundSegments =
+    // ------------------------------------------------------------------- Tiles
+
+    static void CreateTiles(ArtSet a)
     {
-        new Vector3(-30f, 22f, 0f),
-        new Vector3(25f, 45f, 0f),
-        new Vector3(49f, 58f, 0f),
-        new Vector3(58f, 62f, 2f),
-        new Vector3(62f, 70f, 0f),
-        new Vector3(74f, 95f, 0f),
-        new Vector3(95f, 140f, 1.5f),
+        var center = new Vector2(0.5f, 0.5f);
+        Tile T(string name) => GetOrCreateTile($"{TileDir}/Terrain/{name}.asset", LoadSprite("Terrain/" + name, center), Tile.ColliderType.Grid);
+
+        a.terrain = new TerrainTiles
+        {
+            grassSingle = T("Grass_Single"),
+            grassStripLeft = T("Grass_StripLeft"),
+            grassStripMid = T("Grass_StripMid"),
+            grassStripRight = T("Grass_StripRight"),
+            grassColumn = T("Grass_Column"),
+            grassTopLeft = T("Grass_TopLeft"),
+            grassTop = T("Grass_Top"),
+            grassTopRight = T("Grass_TopRight"),
+            dirtFill = new[] { T("Dirt_Fill_A"), T("Dirt_Fill_B"), T("Dirt_Fill_C") },
+            dirtColumn = T("Dirt_Column"),
+            dirtLeft = T("Dirt_Left"),
+            dirtRight = T("Dirt_Right"),
+            dirtColumnBottom = T("Dirt_ColumnBottom"),
+            dirtBottomLeft = T("Dirt_BottomLeft"),
+            dirtBottom = T("Dirt_Bottom"),
+            dirtBottomRight = T("Dirt_BottomRight"),
+            cloudLeft = T("Cloud_Left"),
+            cloudMid = T("Cloud_Mid"),
+            cloudRight = T("Cloud_Right"),
+            cloudSingle = T("Cloud_Single"),
+        };
+
+        a.decor = new Dictionary<string, Tile>();
+        foreach (var name in new[] { "Sprout_Small", "Sprout_Tall", "Pine", "Mushroom", "Sign_Arrow" })
+            a.decor[name] = GetOrCreateTile($"{TileDir}/Decor/{name}.asset", LoadSprite("Decor/" + name, center), Tile.ColliderType.None);
+    }
+
+    /// <summary>Tile asset dipakai ulang (GUID tetap) supaya scene lain yang di-paint manual tidak rusak saat rebuild.</summary>
+    static Tile GetOrCreateTile(string path, Sprite sprite, Tile.ColliderType colliderType)
+    {
+        var tile = AssetDatabase.LoadAssetAtPath<Tile>(path);
+        if (tile == null)
+        {
+            tile = ScriptableObject.CreateInstance<Tile>();
+            AssetDatabase.CreateAsset(tile, path);
+        }
+        tile.sprite = sprite;
+        tile.colliderType = colliderType;
+        tile.color = Color.white;
+        EditorUtility.SetDirty(tile);
+        return tile;
+    }
+
+    // ------------------------------------------------------------- Level data
+    // Semua angka dalam unit = cell Grid. Permukaan tanah/platform selalu di bilangan bulat.
+
+    /// <summary>(xMin, xMax, topY): cell x dari xMin s.d. xMax-1, tanah setinggi topY.</summary>
+    static readonly Vector3Int[] GroundSegments =
+    {
+        new Vector3Int(-30, 22, 0),
+        new Vector3Int(25, 45, 0),
+        new Vector3Int(49, 58, 0),
+        new Vector3Int(58, 62, 2),
+        new Vector3Int(62, 70, 0),
+        new Vector3Int(74, 95, 0),
+        new Vector3Int(95, 140, 2),
     };
 
-    static readonly Vector3[] Platforms =
+    /// <summary>(xMin, xMax, topY) untuk one-way platform awan.</summary>
+    static readonly Vector3Int[] Platforms =
     {
-        new Vector3(6f, 10f, 2.5f),
-        new Vector3(12f, 16f, 4.5f),
-        new Vector3(29f, 33f, 2.5f),
-        new Vector3(36f, 40f, 4.5f),
-        new Vector3(46f, 48f, 1.5f),
-        new Vector3(64f, 68f, 3.5f),
-        new Vector3(70.5f, 73.5f, 2f),
-        new Vector3(79f, 83f, 3f),
-        new Vector3(85f, 89f, 5.5f),
-        new Vector3(103f, 107f, 4f),
-        new Vector3(110f, 113f, 6f),
+        new Vector3Int(6, 10, 2),
+        new Vector3Int(12, 16, 4),
+        new Vector3Int(29, 33, 2),
+        new Vector3Int(36, 40, 4),
+        new Vector3Int(46, 48, 1),
+        new Vector3Int(64, 68, 3),
+        new Vector3Int(71, 74, 2),
+        new Vector3Int(79, 83, 3),
+        new Vector3Int(85, 89, 5),
+        new Vector3Int(103, 107, 4),
+        new Vector3Int(110, 113, 6),
     };
 
     static readonly Vector2[] Coins =
     {
         new Vector2(2, 0.8f), new Vector2(3, 0.8f), new Vector2(4, 0.8f),
-        new Vector2(7, 3.3f), new Vector2(8, 3.3f), new Vector2(9, 3.3f),
-        new Vector2(13, 5.3f), new Vector2(14, 5.3f), new Vector2(15, 5.3f),
+        new Vector2(7, 2.8f), new Vector2(8, 2.8f), new Vector2(9, 2.8f),
+        new Vector2(13, 4.8f), new Vector2(14, 4.8f), new Vector2(15, 4.8f),
         new Vector2(22.5f, 2f), new Vector2(23.5f, 2.8f), new Vector2(24.5f, 2f),
         new Vector2(27, 0.8f),
-        new Vector2(30, 3.3f), new Vector2(32, 3.3f),
-        new Vector2(37, 5.3f), new Vector2(38, 5.3f), new Vector2(39, 5.3f),
-        new Vector2(47, 2.6f),
+        new Vector2(30, 2.8f), new Vector2(32, 2.8f),
+        new Vector2(37, 4.8f), new Vector2(38, 4.8f), new Vector2(39, 4.8f),
+        new Vector2(47, 2.1f),
         new Vector2(59, 2.8f), new Vector2(61, 2.8f),
-        new Vector2(65, 4.3f), new Vector2(66, 4.3f), new Vector2(67, 4.3f),
-        new Vector2(71.5f, 2.8f), new Vector2(72.5f, 2.8f),
+        new Vector2(65, 3.8f), new Vector2(66, 3.8f), new Vector2(67, 3.8f),
+        new Vector2(72, 2.8f), new Vector2(73, 2.8f),
         new Vector2(76, 0.8f), new Vector2(77, 0.8f), new Vector2(78, 0.8f),
         new Vector2(80, 3.8f), new Vector2(81, 3.8f), new Vector2(82, 3.8f),
-        new Vector2(86, 6.3f), new Vector2(88, 6.3f),
-        new Vector2(99, 2.3f), new Vector2(100, 2.3f), new Vector2(101, 2.3f),
+        new Vector2(86, 5.8f), new Vector2(88, 5.8f),
+        new Vector2(99, 2.8f), new Vector2(100, 2.8f), new Vector2(101, 2.8f),
         new Vector2(104, 4.8f), new Vector2(105, 4.8f), new Vector2(106, 4.8f),
         new Vector2(111, 6.8f), new Vector2(112, 6.8f),
-        new Vector2(115, 2.3f), new Vector2(116, 2.3f), new Vector2(117, 2.3f),
+        new Vector2(115, 2.8f), new Vector2(116, 2.8f), new Vector2(117, 2.8f),
     };
 
-    static readonly Vector2[] HealthPotions = { new Vector2(31, 3.3f), new Vector2(60, 2.8f), new Vector2(87, 6.3f) };
-    static readonly Vector2[] SpeedBoosts = { new Vector2(43, 0.9f), new Vector2(97, 2.4f) };
+    static readonly Vector2[] HealthPotions = { new Vector2(31, 2.8f), new Vector2(60, 2.8f), new Vector2(87, 5.8f) };
+    static readonly Vector2[] SpeedBoosts = { new Vector2(43, 0.9f), new Vector2(97, 2.9f) };
 
+    /// <summary>(x, permukaan tempat berdiri, jarak patroli).</summary>
     static readonly Vector3[] Enemies =
     {
         new Vector3(18f, 0f, 2.5f),
         new Vector3(35f, 0f, 3f),
         new Vector3(41f, 0f, 2f),
         new Vector3(53f, 0f, 3f),
-        new Vector3(66f, 3.5f, 2f),
+        new Vector3(66f, 3f, 1.5f),
         new Vector3(78f, 0f, 3f),
         new Vector3(90f, 0f, 3f),
-        new Vector3(105f, 4f, 2f),
-        new Vector3(108f, 1.5f, 3f),
-        new Vector3(114f, 1.5f, 2f),
+        new Vector3(105f, 4f, 1.5f),
+        new Vector3(108f, 2f, 3f),
+        new Vector3(114f, 2f, 2f),
     };
 
-    static readonly Vector2[] Bushes = { new Vector2(-8, 0), new Vector2(5, 0), new Vector2(19.5f, 0), new Vector2(33, 0), new Vector2(52, 0), new Vector2(82, 0), new Vector2(102, 1.5f) };
-    static readonly Vector2[] Trees = { new Vector2(-11, 0), new Vector2(11, 0), new Vector2(28, 0), new Vector2(43.5f, 0), new Vector2(67, 0), new Vector2(76, 0), new Vector2(92, 0), new Vector2(98, 1.5f), new Vector2(119, 1.5f) };
+    /// <summary>Dekorasi di atas tanah: (cell x, nama tile). Tinggi otomatis mengikuti permukaan tanah.</summary>
+    static readonly (int x, string tile)[] DecorItems =
+    {
+        (-12, "Pine"), (-8, "Sprout_Tall"), (-7, "Sprout_Small"), (-6, "Sign_Arrow"),
+        (5, "Sprout_Small"), (11, "Pine"), (19, "Sprout_Tall"), (20, "Mushroom"),
+        (27, "Pine"), (33, "Sprout_Small"), (43, "Pine"), (52, "Sprout_Tall"), (54, "Mushroom"),
+        (60, "Sprout_Small"), (67, "Pine"), (76, "Sprout_Tall"), (82, "Mushroom"), (92, "Pine"),
+        (98, "Pine"), (102, "Sprout_Tall"), (109, "Mushroom"), (118, "Sprout_Small"), (119, "Pine"),
+    };
 
-    static readonly Vector3 PlayerSpawn = new Vector3(-10f, 0.6f, 0f);
-    static readonly Vector2 GoalPosition = new Vector2(121f, 1.5f);
+    static readonly Vector2 GoalPosition = new Vector2(121f, 2f);
     static readonly Vector2 WorldMin = new Vector2(-14f, -4f);
     static readonly Vector2 WorldMax = new Vector2(124f, 20f);
+    static Vector3 PlayerSpawn => new Vector3(-10f, CharacterHalfHeight + 0.05f, 0f);
+
+    // ------------------------------------------------------------------- Scene
 
     static void BuildScene(ArtSet a)
     {
@@ -294,20 +391,26 @@ public static class GameSceneBuilder
         light.lightType = Light2D.LightType.Global;
         light.intensity = 1f;
 
-        var player = CreateSpriteObject("Player", null, a.playerIdle[0], PlayerSpawn, SortPlayer);
+        var player = CreateSpriteObject("Player", null, a.playerFrames[0], PlayerSpawn, SortPlayer);
         player.tag = "Player";
         var prb = player.AddComponent<Rigidbody2D>();
         prb.gravityScale = 3f;
         prb.freezeRotation = true;
         prb.interpolation = RigidbodyInterpolation2D.Interpolate;
         prb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        // Collider pas dengan badan astronot (kaki di bawah sprite, helm sedikit dimaafkan).
+        const float playerColliderHeight = 1.15f;
         var pcol = player.AddComponent<CapsuleCollider2D>();
-        pcol.size = new Vector2(0.6f, 0.9f);
-        pcol.offset = new Vector2(0f, -0.05f);
+        pcol.size = new Vector2(0.75f, playerColliderHeight);
+        pcol.offset = new Vector2(0f, -CharacterHalfHeight + playerColliderHeight * 0.5f);
         pcol.sharedMaterial = a.noFriction;
         player.AddComponent<Animator>().runtimeAnimatorController = a.playerController;
         var playerComp = player.AddComponent<Player>();
-        SetFields(playerComp, ("moveSpeed", 6f), ("maxHealth", 3));
+        SetFields(playerComp,
+            ("moveSpeed", 6f),
+            ("maxHealth", 3),
+            ("groundCheckOffset", new Vector2(0f, -CharacterHalfHeight)),
+            ("groundCheckSize", new Vector2(0.6f, 0.12f)));
 
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.transform.position = new Vector3(PlayerSpawn.x, PlayerSpawn.y + 1.5f, -10f);
@@ -325,8 +428,8 @@ public static class GameSceneBuilder
         SetFields(gm,
             ("player", playerComp),
             ("heartIcon", a.heart.texture),
-            ("coinIcon", a.coinSpin[0].texture),
-            ("boltIcon", a.bolt.texture));
+            ("coinIcon", a.coinFrames[0].texture),
+            ("boltIcon", a.gem.texture));
 
         BuildBackground(a);
         BuildLevel(a);
@@ -342,21 +445,17 @@ public static class GameSceneBuilder
     static void BuildBackground(ArtSet a)
     {
         var root = new GameObject("Background").transform;
+        float band = 24f / PixelsPerUnit;
 
-        var mountains = CreateParallaxLayer("Mountains", root, 0.8f, new Vector3(0f, -2f, 0f));
-        CreateTiled("Sprite", mountains, a.mountains, new Vector2(200f, 4f), Vector3.zero, SortMountains, 2f);
+        // Lapisan jauh: awan putih + kabut, bergerak paling lambat terhadap dunia.
+        var far = CreateParallaxLayer("Clouds_Far", root, 0.85f, new Vector3(0f, 2.5f, 0f));
+        CreateTiled("Clouds", far, a.bgClouds, new Vector2(130f, band), Vector3.zero, SortClouds, 2f);
+        CreateTiled("Fog", far, a.bgFill, new Vector2(130f, 6f), Vector3.zero, SortClouds, 2f);
 
-        var hills = CreateParallaxLayer("Hills", root, 0.55f, new Vector3(0f, -1.5f, 0f));
-        CreateTiled("Sprite", hills, a.hills, new Vector2(200f, 2f), Vector3.zero, SortHills, 2f);
-
-        var clouds = CreateParallaxLayer("Clouds", root, 0.9f, Vector3.zero);
-        for (int i = 0; i < 18; i++)
-        {
-            float x = -30f + i * 13f + (i % 3) * 2.5f;
-            float y = 6f + (i % 4) * 1.2f;
-            var cloud = CreateSpriteObject($"Cloud_{i}", clouds, a.cloud, new Vector3(x, y, 0f), SortClouds);
-            cloud.transform.localScale = Vector3.one * (1f + (i % 3) * 0.3f);
-        }
+        // Lapisan dekat: siluet pohon, bergerak lebih cepat dari awan.
+        var near = CreateParallaxLayer("Trees_Near", root, 0.6f, new Vector3(0f, 2.8f, 0f));
+        CreateTiled("Trees", near, a.bgTrees, new Vector2(130f, band), Vector3.zero, SortMountains, 2f);
+        CreateTiled("Fog", near, a.bgFill, new Vector2(130f, 6f), Vector3.zero, SortMountains, 2f);
     }
 
     static Transform CreateParallaxLayer(string name, Transform parent, float factor, Vector3 position)
@@ -372,86 +471,172 @@ public static class GameSceneBuilder
     {
         var world = new GameObject("World").transform;
 
-        var ground = new GameObject("Ground").transform;
-        ground.SetParent(world, false);
-        foreach (var g in GroundSegments) CreateGround(ground, a, g.x, g.y, g.z, -6f);
+        // ---- Tilemap: Grid berisi 3 layer (Ground, OneWayPlatforms, Decor)
+        var gridGo = new GameObject("Grid");
+        gridGo.transform.SetParent(world, false);
+        gridGo.AddComponent<Grid>().cellSize = new Vector3(1f, 1f, 0f);
+
+        var solid = new HashSet<Vector2Int>();
+        foreach (var g in GroundSegments)
+            for (int x = g.x; x < g.y; x++)
+                for (int y = GroundBottomY; y < g.z; y++)
+                    solid.Add(new Vector2Int(x, y));
+
+        var groundMap = CreateTilemapLayer("Ground", gridGo.transform, SortGround, true);
+        foreach (var cell in solid)
+            groundMap.SetTile(new Vector3Int(cell.x, cell.y, 0), PickTerrainTile(a.terrain, solid, cell));
+        AddSolidCollider(groundMap.gameObject, false);
+
+        var platformMap = CreateTilemapLayer("OneWayPlatforms", gridGo.transform, SortGround, true);
+        foreach (var p in Platforms)
+        {
+            int row = p.z - 1;
+            int width = p.y - p.x;
+            for (int x = p.x; x < p.y; x++)
+            {
+                Tile t = width == 1 ? a.terrain.cloudSingle
+                    : x == p.x ? a.terrain.cloudLeft
+                    : x == p.y - 1 ? a.terrain.cloudRight
+                    : a.terrain.cloudMid;
+                platformMap.SetTile(new Vector3Int(x, row, 0), t);
+            }
+        }
+        AddSolidCollider(platformMap.gameObject, true);
+
+        var decorMap = CreateTilemapLayer("Decor", gridGo.transform, SortDecor, false);
+        foreach (var (x, tileName) in DecorItems)
+        {
+            int surface = SurfaceTop(solid, x);
+            if (surface == int.MinValue) continue;
+            decorMap.SetTile(new Vector3Int(x, surface, 0), a.decor[tileName]);
+        }
 
         CreateWall(world, "Wall_Left", WorldMin.x - 0.5f);
         CreateWall(world, "Wall_Right", WorldMax.x + 0.5f);
 
-        var platforms = new GameObject("Platforms").transform;
-        platforms.SetParent(world, false);
-        for (int i = 0; i < Platforms.Length; i++)
-        {
-            var p = Platforms[i];
-            float w = p.y - p.x;
-            var go = new GameObject($"Platform_{i}");
-            go.transform.SetParent(platforms, false);
-            go.transform.position = new Vector3((p.x + p.y) * 0.5f, p.z - 0.25f, 0f);
-            CreateTiled("Sprite", go.transform, a.platform, new Vector2(w, 0.5f), Vector3.zero, SortGround);
-            var col = go.AddComponent<BoxCollider2D>();
-            col.size = new Vector2(w, 0.5f);
-            col.usedByEffector = true;
-            var eff = go.AddComponent<PlatformEffector2D>();
-            eff.useOneWay = true;
-            eff.surfaceArc = 160f;
-        }
-
-        var decor = new GameObject("Decor").transform;
-        decor.SetParent(world, false);
-        foreach (var b in Bushes) CreateSpriteObject("Bush", decor, a.bush, new Vector3(b.x, b.y - 0.1f, 0f), SortDecor);
-        foreach (var t in Trees) CreateSpriteObject("Tree", decor, a.tree, new Vector3(t.x, t.y - 0.1f, 0f), SortDecor - 1);
-
+        // ---- Consumables
         var items = new GameObject("Consumables").transform;
         items.SetParent(world, false);
         foreach (var c in Coins)
         {
-            var go = CreateConsumable<Coin>("Coin", items, a.coinSpin[0], c, 0.35f);
+            var go = CreateConsumable<Coin>("Coin", items, a.coinFrames[0], c, 0.35f);
             go.AddComponent<Animator>().runtimeAnimatorController = a.coinController;
         }
         foreach (var h in HealthPotions)
             SetFields(CreateConsumable<HealthPotion>("HealthPotion", items, a.heart, h, 0.4f).GetComponent<HealthPotion>(), ("scoreValue", 25));
         foreach (var s in SpeedBoosts)
-            SetFields(CreateConsumable<SpeedBoost>("SpeedBoost", items, a.bolt, s, 0.4f).GetComponent<SpeedBoost>(), ("scoreValue", 25));
+            SetFields(CreateConsumable<SpeedBoost>("SpeedBoost", items, a.gem, s, 0.4f).GetComponent<SpeedBoost>(), ("scoreValue", 25));
 
+        // ---- Enemies (slime biru Kenney)
         var enemies = new GameObject("Enemies").transform;
         enemies.SetParent(world, false);
+        const float slimeColliderHeight = 0.7f;
         for (int i = 0; i < Enemies.Length; i++)
         {
             var e = Enemies[i];
-            var go = CreateSpriteObject($"Slime_{i}", enemies, a.slimeWalk[0], new Vector3(e.x, e.y + 0.55f, 0f), SortEnemy);
+            var go = CreateSpriteObject($"Slime_{i}", enemies, a.slimeFrames[0], new Vector3(e.x, e.y + CharacterHalfHeight + 0.02f, 0f), SortEnemy);
             var rb = go.AddComponent<Rigidbody2D>();
             rb.gravityScale = 3f;
             rb.freezeRotation = true;
             rb.mass = 2f;
             var col = go.AddComponent<BoxCollider2D>();
-            col.size = new Vector2(0.8f, 0.55f);
-            col.offset = new Vector2(0f, -0.22f);
+            col.size = new Vector2(0.8f, slimeColliderHeight);
+            col.offset = new Vector2(0f, -CharacterHalfHeight + slimeColliderHeight * 0.5f);
             col.sharedMaterial = a.noFriction;
             go.AddComponent<Animator>().runtimeAnimatorController = a.slimeController;
             var enemy = go.AddComponent<Enemy>();
-            SetFields(enemy, ("maxHealth", 1), ("moveSpeed", 1.6f), ("patrolDistance", e.z), ("startMovingRight", i % 2 == 0));
+            SetFields(enemy,
+                ("maxHealth", 1),
+                ("moveSpeed", 1.6f),
+                ("patrolDistance", e.z),
+                ("startMovingRight", i % 2 == 0),
+                ("squashedSprite", a.slimeSquashed));
         }
 
-        var goal = CreateSpriteObject("Goal", world, a.flag, new Vector3(GoalPosition.x, GoalPosition.y, 0f), SortItems);
+        // ---- Goal: tiang 2 tile + bendera beranimasi
+        var goal = new GameObject("Goal");
+        goal.transform.SetParent(world, false);
+        goal.transform.position = new Vector3(GoalPosition.x, GoalPosition.y, 0f);
+        CreateSpriteObject("Pole_0", goal.transform, a.flagPole, goal.transform.position, SortItems);
+        CreateSpriteObject("Pole_1", goal.transform, a.flagPole, goal.transform.position + Vector3.up, SortItems);
+        var flag = CreateSpriteObject("Flag", goal.transform, a.flagFrames[0], goal.transform.position + Vector3.up * 2f, SortItems);
+        flag.AddComponent<Animator>().runtimeAnimatorController = a.flagController;
         var gcol = goal.AddComponent<BoxCollider2D>();
-        gcol.size = new Vector2(1f, 2f);
-        gcol.offset = new Vector2(0f, 1f);
+        gcol.size = new Vector2(1f, 3f);
+        gcol.offset = new Vector2(0f, 1.5f);
         gcol.isTrigger = true;
         goal.AddComponent<Goal>();
     }
 
-    static void CreateGround(Transform parent, ArtSet a, float xMin, float xMax, float topY, float bottomY)
+    static Tilemap CreateTilemapLayer(string name, Transform grid, int sortingOrder, bool solid)
     {
-        float w = xMax - xMin;
-        float h = topY - bottomY;
-        var go = new GameObject($"Ground_{xMin:0}_{xMax:0}");
-        go.transform.SetParent(parent, false);
-        go.transform.position = new Vector3((xMin + xMax) * 0.5f, (topY + bottomY) * 0.5f, 0f);
-        go.AddComponent<BoxCollider2D>().size = new Vector2(w, h);
+        var go = new GameObject(name);
+        go.transform.SetParent(grid, false);
+        var map = go.AddComponent<Tilemap>();
+        var renderer = go.AddComponent<TilemapRenderer>();
+        renderer.sortingOrder = sortingOrder;
+        if (solid)
+        {
+            // Rigidbody static dulu, supaya CompositeCollider2D tidak menambah Rigidbody dynamic sendiri.
+            go.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Static;
+        }
+        return map;
+    }
 
-        CreateTiled("Grass", go.transform, a.grass, new Vector2(w, 1f), new Vector3(0f, h * 0.5f - 0.5f, 0f), SortGround);
-        CreateTiled("Dirt", go.transform, a.dirt, new Vector2(w, h - 1f), new Vector3(0f, -0.5f, 0f), SortGround);
+    /// <summary>TilemapCollider2D digabung CompositeCollider2D jadi satu bentuk mulus (tanpa celah antar tile).</summary>
+    static void AddSolidCollider(GameObject go, bool oneWay)
+    {
+        var tilemapCollider = go.AddComponent<TilemapCollider2D>();
+        tilemapCollider.compositeOperation = Collider2D.CompositeOperation.Merge;
+
+        var composite = go.AddComponent<CompositeCollider2D>();
+        composite.geometryType = CompositeCollider2D.GeometryType.Polygons;
+
+        if (!oneWay) return;
+        composite.usedByEffector = true;
+        var effector = go.AddComponent<PlatformEffector2D>();
+        effector.useOneWay = true;
+        effector.surfaceArc = 160f;
+    }
+
+    /// <summary>Auto-tiling sederhana: pilih tile berdasarkan tetangga atas/bawah/kiri/kanan.</summary>
+    static Tile PickTerrainTile(TerrainTiles t, HashSet<Vector2Int> solid, Vector2Int c)
+    {
+        bool up = solid.Contains(c + Vector2Int.up);
+        bool down = solid.Contains(c + Vector2Int.down);
+        bool left = solid.Contains(c + Vector2Int.left);
+        bool right = solid.Contains(c + Vector2Int.right);
+
+        if (!up)
+        {
+            if (down)
+                return left && right ? t.grassTop : right ? t.grassTopLeft : left ? t.grassTopRight : t.grassColumn;
+            return left && right ? t.grassStripMid : right ? t.grassStripLeft : left ? t.grassStripRight : t.grassSingle;
+        }
+        if (down)
+        {
+            if (left && right) return t.dirtFill[Hash(c.x, c.y) % t.dirtFill.Length];
+            return right ? t.dirtLeft : left ? t.dirtRight : t.dirtColumn;
+        }
+        return left && right ? t.dirtBottom : right ? t.dirtBottomLeft : left ? t.dirtBottomRight : t.dirtColumnBottom;
+    }
+
+    static int SurfaceTop(HashSet<Vector2Int> solid, int x)
+    {
+        int top = int.MinValue;
+        foreach (var c in solid)
+            if (c.x == x && c.y + 1 > top) top = c.y + 1;
+        return top;
+    }
+
+    static int Hash(int x, int y)
+    {
+        unchecked
+        {
+            int h = x * 374761393 + y * 668265263;
+            h = (h ^ (h >> 13)) * 1274126177;
+            return (h ^ (h >> 16)) & 0x7fffffff;
+        }
     }
 
     static void CreateWall(Transform parent, string name, float x)
