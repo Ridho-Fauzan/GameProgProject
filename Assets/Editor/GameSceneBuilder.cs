@@ -59,11 +59,11 @@ public static class GameSceneBuilder
     public static void BuildFromMenu()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        Build();
-        EditorUtility.DisplayDialog("Platformer", "Level1 berhasil dibuat.\nTekan Play untuk mencoba.", "OK");
+        if (Build())
+            EditorUtility.DisplayDialog("Platformer", "Level1 berhasil dibuat.\nTekan Play untuk mencoba.", "OK");
     }
 
-    public static void Build()
+    public static bool Build()
     {
         EnsureFolder(AnimDir);
         EnsureFolder(TileDir + "/Terrain");
@@ -71,15 +71,25 @@ public static class GameSceneBuilder
         EnsureFolder(PhysicsDir);
         EnsureFolder("Assets/Scenes");
 
+        missingSprites.Clear();
         var art = LoadArt();
-        CreateAnimations(art);
         CreateTiles(art);
+        if (missingSprites.Count > 0)
+        {
+            // Berhenti sebelum menyentuh scene, supaya Level1.unity yang lama tidak rusak.
+            string list = string.Join("\n", missingSprites.GetRange(0, Mathf.Min(5, missingSprites.Count)));
+            EditorUtility.DisplayDialog("Platformer",
+                $"{missingSprites.Count} sprite gagal dimuat, scene tidak dibuat.\n\n{list}\n\nDetail lengkap ada di Console.", "OK");
+            return false;
+        }
+        CreateAnimations(art);
         BuildScene(art);
 
         PlayerSettings.productName = "Pixel Runner";
         PlayerSettings.companyName = "GameProg Kelompok";
         AssetDatabase.SaveAssets();
         Debug.Log("[GameSceneBuilder] Level1 berhasil dibuat di " + ScenePath);
+        return true;
     }
 
     // ------------------------------------------------------------------ Sprites
@@ -123,7 +133,7 @@ public static class GameSceneBuilder
         var importer = AssetImporter.GetAtPath(path) as TextureImporter;
         if (importer == null)
         {
-            Debug.LogError($"[GameSceneBuilder] Sprite tidak ditemukan: {path}");
+            ReportMissingSprite(path);
             return null;
         }
 
@@ -144,7 +154,40 @@ public static class GameSceneBuilder
         importer.SetTextureSettings(settings);
         importer.SaveAndReimport();
 
-        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null)
+        {
+            // Beberapa versi Unity menyimpan sprite Single sebagai sub-asset, jadi cari juga di sana.
+            foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (asset is Sprite s) { sprite = s; break; }
+        }
+        if (sprite == null) ReportMissingSprite(path);
+        return sprite;
+    }
+
+    static readonly List<string> missingSprites = new List<string>();
+
+    static void ReportMissingSprite(string path)
+    {
+        string reason = "Unity tidak membuat Sprite dari file ini.";
+        string fullPath = Path.GetFullPath(path);
+        if (!File.Exists(fullPath))
+        {
+            reason = "File tidak ada di disk. Pastikan sudah pull versi terbaru.";
+        }
+        else
+        {
+            var head = new byte[64];
+            int read;
+            using (var fs = File.OpenRead(fullPath)) read = fs.Read(head, 0, head.Length);
+            string text = System.Text.Encoding.ASCII.GetString(head, 0, read);
+            if (text.StartsWith("version https://git-lfs"))
+                reason = "File masih berupa pointer Git LFS, bukan gambar. Jalankan 'git lfs pull' atau pull ulang.";
+            else if (read < 8 || head[0] != 0x89 || head[1] != (byte)'P')
+                reason = "File bukan PNG yang valid.";
+        }
+        missingSprites.Add($"{path}: {reason}");
+        Debug.LogError($"[GameSceneBuilder] Sprite gagal dimuat: {path}. {reason}");
     }
 
     // --------------------------------------------------------------- Animation
