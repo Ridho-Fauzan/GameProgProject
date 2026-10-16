@@ -1,12 +1,6 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// [KRITERIA: Consumable Object + Class Inheritance]
-/// Base class abstrak untuk semua item yang bisa diambil/dikonsumsi player.
-/// Mengurus: animasi melayang (bob), deteksi trigger, skor, dan animasi pickup lalu hancur.
-/// Turunan cukup override OnConsumed() untuk efek spesifik (Coin, HealthPotion, SpeedBoost).
-/// </summary>
 [RequireComponent(typeof(Collider2D))]
 public abstract class Consumable : MonoBehaviour
 {
@@ -28,7 +22,6 @@ public abstract class Consumable : MonoBehaviour
     protected virtual void Start()
     {
         startPosition = transform.position;
-        // Fase acak berdasar posisi supaya item tidak naik-turun serempak.
         bobPhase = startPosition.x * 0.7f;
     }
 
@@ -51,10 +44,8 @@ public abstract class Consumable : MonoBehaviour
         StartCoroutine(PickupAnimation());
     }
 
-    /// <summary>Override kalau item punya syarat tertentu untuk diambil.</summary>
     protected virtual bool CanBeConsumedBy(Player player) => true;
 
-    /// <summary>Efek item ke player. Wajib diimplementasikan turunan.</summary>
     protected abstract void OnConsumed(Player player);
 
     IEnumerator PickupAnimation()

@@ -3,13 +3,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 #endif
 
-/// <summary>
-/// Pembungkus input sederhana. Bekerja dengan Input System baru (default Unity 6)
-/// maupun Input Manager lama, tergantung setting "Active Input Handling".
-/// </summary>
 public static class InputReader
 {
-    /// <summary>Nilai horizontal -1 (kiri) sampai 1 (kanan).</summary>
     public static float Horizontal
     {
         get
@@ -37,7 +32,6 @@ public static class InputReader
         }
     }
 
-    /// <summary>True di frame tombol lompat ditekan.</summary>
     public static bool JumpPressed
     {
         get
@@ -53,7 +47,6 @@ public static class InputReader
         }
     }
 
-    /// <summary>True selama tombol lompat ditahan (untuk tinggi lompatan variabel).</summary>
     public static bool JumpHeld
     {
         get
@@ -69,7 +62,6 @@ public static class InputReader
         }
     }
 
-    /// <summary>True di frame tombol restart (R) ditekan.</summary>
     public static bool RestartPressed
     {
         get

@@ -1,11 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// [KRITERIA: World Design]
-/// Background berlapis (parallax). Layer jauh bergerak lebih lambat dari kamera
-/// sehingga world terasa punya kedalaman.
-/// parallaxFactor 0 = diam di world, 1 = ikut kamera sepenuhnya (terlihat paling jauh).
-/// </summary>
 [DefaultExecutionOrder(60)]
 public class ParallaxLayer : MonoBehaviour
 {

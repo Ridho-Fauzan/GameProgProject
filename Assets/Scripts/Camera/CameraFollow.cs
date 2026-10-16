@@ -1,10 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// [KRITERIA: Camera Moving]
-/// Kamera mengikuti player dengan smoothing, look-ahead ke arah lari,
-/// dan dibatasi (clamp) agar tidak keluar dari batas world.
-/// </summary>
 [DefaultExecutionOrder(50)]
 [RequireComponent(typeof(Camera))]
 public class CameraFollow : MonoBehaviour

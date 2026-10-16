@@ -1,13 +1,8 @@
 using UnityEngine;
 using static PixelCanvas;
 
-/// <summary>
-/// Semua pixel art game digambar di sini (tanpa aset eksternal).
-/// Kalau mau ganti dengan sprite sendiri, cukup timpa file PNG di Assets/Art/Generated.
-/// </summary>
 public static class GameArt
 {
-    // Palet warna
     static readonly Color32 OutlineDark = Rgb(34, 32, 52);
     static readonly Color32 Skin = Rgb(255, 204, 170);
     static readonly Color32 Hair = Rgb(110, 66, 38);
@@ -18,34 +13,23 @@ public static class GameArt
     static readonly Color32 Eye = Rgb(25, 25, 35);
     static readonly Color32 White = Rgb(255, 255, 255);
 
-    // ------------------------------------------------------------ PLAYER
-
-    /// <summary>
-    /// Gambar 1 frame player 16x16 (menghadap kanan).
-    /// bob = naik/turun badan, lx/rx = posisi kaki, lFoot/rFoot = tinggi telapak, arm* = offset tangan.
-    /// </summary>
     public static PixelCanvas Player(int bob, int lx, int lFoot, int rx, int rFoot, int armFront, int armBack)
     {
         var c = new PixelCanvas(16, 16);
         int hip = 4 + bob;
 
-        // tangan belakang
         c.Rect(4, 5 + bob + armBack, 1, 3, ShirtDark);
         c.Set(4, 5 + bob + armBack, Skin);
 
-        // kaki
         Leg(c, lx, lFoot, hip);
         Leg(c, rx, rFoot, hip);
 
-        // badan + sabuk
         c.Rect(5, hip, 6, 5, Shirt);
         c.Rect(5, hip, 6, 1, Pants);
 
-        // tangan depan
         c.Rect(11, 5 + bob + armFront, 1, 3, Shirt);
         c.Set(11, 5 + bob + armFront, Skin);
 
-        // kepala, rambut, mata
         int hy = 9 + bob;
         c.Rect(4, hy, 8, 5, Skin);
         c.Rect(4, hy + 3, 8, 2, Hair);
@@ -80,8 +64,6 @@ public static class GameArt
     public static PixelCanvas PlayerJump() => Player(1, 4, 2, 9, 1, 2, 1);
     public static PixelCanvas PlayerFall() => Player(0, 4, 0, 10, 1, 2, 2);
 
-    // ------------------------------------------------------------ ENEMY
-
     public static PixelCanvas Slime(float rx, float ry)
     {
         var c = new PixelCanvas(16, 16);
@@ -104,8 +86,6 @@ public static class GameArt
         Slime(6.5f, 4.5f),
         Slime(7f, 3.8f),
     };
-
-    // ------------------------------------------------------------ CONSUMABLES
 
     public static PixelCanvas Coin(float rx)
     {
@@ -166,8 +146,6 @@ public static class GameArt
         return c;
     }
 
-    // ------------------------------------------------------------ WORLD TILES
-
     static Color32 DirtPixel(int x, int y)
     {
         int h = Hash(x, y, 7) % 23;
@@ -214,8 +192,6 @@ public static class GameArt
         c.Set(12, 4, Rgb(90, 90, 100));
         return c;
     }
-
-    // ------------------------------------------------------------ BACKGROUND & DECOR
 
     public static PixelCanvas Mountains()
     {

@@ -1,6 +1,3 @@
-/// <summary>
-/// Koin: menambah jumlah koin dan skor. Turunan dari Consumable.
-/// </summary>
 public class Coin : Consumable
 {
     protected override void Start()

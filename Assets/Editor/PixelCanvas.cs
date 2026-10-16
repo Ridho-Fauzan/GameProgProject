@@ -1,9 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Kanvas pixel sederhana untuk menggambar sprite pixel art secara prosedural (dari kode).
-/// Koordinat (0,0) = kiri bawah.
-/// </summary>
 public class PixelCanvas
 {
     public readonly int Width;
@@ -80,7 +76,6 @@ public class PixelCanvas
         return inside;
     }
 
-    /// <summary>Tambahkan outline 1px di sekitar semua pixel yang tidak transparan.</summary>
     public void Outline(Color32 c)
     {
         var source = (Color32[])pixels.Clone();

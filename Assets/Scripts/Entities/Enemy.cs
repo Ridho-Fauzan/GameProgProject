@@ -2,13 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// [KRITERIA: Class Inheritance]
-/// Musuh slime yang patroli kiri-kanan. Turunan dari Entity.
-/// - Berbalik arah di ujung jarak patroli, di tepi pijakan, atau saat menabrak dinding.
-/// - Menyentuh player dari samping = player kena damage.
-/// - Diinjak dari atas = slime mati dan player memantul.
-/// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class Enemy : Entity
 {
@@ -54,8 +47,6 @@ public class Enemy : Entity
 
     bool HasGroundAhead()
     {
-        // Overlap kecil di depan-bawah kaki. Dipakai OverlapBox (bukan raycast)
-        // supaya one-way platform (PlatformEffector2D) ikut terdeteksi.
         Bounds b = bodyCollider.bounds;
         Vector2 probe = new Vector2(b.center.x + direction * (b.extents.x + 0.1f), b.min.y - 0.1f);
         Physics2D.OverlapBox(probe, new Vector2(0.1f, 0.12f), 0f, solidFilter, overlapHits);

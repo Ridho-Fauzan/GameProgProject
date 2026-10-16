@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Petir: menambah kecepatan lari player untuk sementara. Turunan dari Consumable.
-/// </summary>
 public class SpeedBoost : Consumable
 {
     [SerializeField] float speedMultiplier = 1.6f;

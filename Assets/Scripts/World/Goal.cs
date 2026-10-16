@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Bendera finish. Player yang menyentuhnya menyelesaikan level.
-/// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class Goal : MonoBehaviour
 {

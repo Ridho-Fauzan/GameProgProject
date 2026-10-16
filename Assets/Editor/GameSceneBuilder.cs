@@ -6,11 +6,6 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
-/// <summary>
-/// Generator otomatis: membuat sprite, animation clip, animator controller, dan scene level.
-/// Jalankan dari menu: Tools > Platformer > Build Level Scene.
-/// Aman dijalankan berulang kali (aset lama akan ditimpa).
-/// </summary>
 public static class GameSceneBuilder
 {
     const string ArtDir = "Assets/Art/Generated";
@@ -18,7 +13,6 @@ public static class GameSceneBuilder
     const string ScenePath = "Assets/Scenes/Level1.unity";
     const int PixelsPerUnit = 16;
 
-    // Urutan render (sorting order)
     const int SortClouds = -40, SortMountains = -30, SortHills = -20, SortDecor = -5;
     const int SortGround = 0, SortItems = 5, SortEnemy = 8, SortPlayer = 10;
 
@@ -41,7 +35,6 @@ public static class GameSceneBuilder
         EditorUtility.DisplayDialog("Platformer", "Level1 berhasil dibuat.\nTekan Play untuk mencoba.", "OK");
     }
 
-    /// <summary>Entry point untuk batch mode: Unity -batchmode -executeMethod GameSceneBuilder.Build -quit</summary>
     public static void Build()
     {
         EnsureFolder(ArtDir);
@@ -57,8 +50,6 @@ public static class GameSceneBuilder
         AssetDatabase.SaveAssets();
         Debug.Log("[GameSceneBuilder] Level1 berhasil dibuat di " + ScenePath);
     }
-
-    // ================================================================ ART
 
     static ArtSet CreateArt()
     {
@@ -120,7 +111,7 @@ public static class GameSceneBuilder
 
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
-        settings.spriteMeshType = SpriteMeshType.FullRect; // wajib untuk draw mode Tiled
+        settings.spriteMeshType = SpriteMeshType.FullRect;
         settings.spriteAlignment = (int)SpriteAlignment.Custom;
         settings.spritePivot = pivot;
         importer.SetTextureSettings(settings);
@@ -128,8 +119,6 @@ public static class GameSceneBuilder
 
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
-
-    // ================================================================ ANIMATION
 
     static void CreateAnimations(ArtSet a)
     {
@@ -156,11 +145,9 @@ public static class GameSceneBuilder
         sFall.motion = fall;
         sm.defaultState = sIdle;
 
-        // Idle <-> Run berdasarkan kecepatan
         AddCondition(Instant(sIdle.AddTransition(sRun)), AnimatorConditionMode.Greater, 0.1f, "Speed", AnimatorConditionMode.If, "IsGrounded");
         AddCondition(Instant(sRun.AddTransition(sIdle)), AnimatorConditionMode.Less, 0.1f, "Speed", AnimatorConditionMode.If, "IsGrounded");
 
-        // Udara: Any State -> Jump (naik) / Fall (turun)
         var toJump = Instant(sm.AddAnyStateTransition(sJump));
         toJump.canTransitionToSelf = false;
         AddCondition(toJump, AnimatorConditionMode.Greater, 0.1f, "VelocityY", AnimatorConditionMode.IfNot, "IsGrounded");
@@ -169,7 +156,6 @@ public static class GameSceneBuilder
         toFall.canTransitionToSelf = false;
         AddCondition(toFall, AnimatorConditionMode.Less, -0.1f, "VelocityY", AnimatorConditionMode.IfNot, "IsGrounded");
 
-        // Mendarat
         Instant(sJump.AddTransition(sIdle)).AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
         Instant(sFall.AddTransition(sIdle)).AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
 
@@ -201,7 +187,6 @@ public static class GameSceneBuilder
         var clip = new AnimationClip { frameRate = fps, name = name };
         var binding = EditorCurveBinding.PPtrCurve("", typeof(SpriteRenderer), "m_Sprite");
 
-        // Key terakhir menahan frame terakhir supaya durasi tiap frame sama.
         var keys = new ObjectReferenceKeyframe[frames.Length + 1];
         for (int i = 0; i < frames.Length; i++)
             keys[i] = new ObjectReferenceKeyframe { time = i / fps, value = frames[i] };
@@ -227,12 +212,9 @@ public static class GameSceneBuilder
         return ctrl;
     }
 
-    // ================================================================ SCENE
-
-    // Data level: (xMin, xMax, topY)
     static readonly Vector3[] GroundSegments =
     {
-        new Vector3(-30f, 22f, 0f), // diperpanjang melewati dinding kiri supaya tepi layar tidak kosong
+        new Vector3(-30f, 22f, 0f),
         new Vector3(25f, 45f, 0f),
         new Vector3(49f, 58f, 0f),
         new Vector3(58f, 62f, 2f),
@@ -281,7 +263,6 @@ public static class GameSceneBuilder
     static readonly Vector2[] HealthPotions = { new Vector2(31, 3.3f), new Vector2(60, 2.8f), new Vector2(87, 6.3f) };
     static readonly Vector2[] SpeedBoosts = { new Vector2(43, 0.9f), new Vector2(97, 2.4f) };
 
-    // (x, groundTopY, patrolDistance)
     static readonly Vector3[] Enemies =
     {
         new Vector3(18f, 0f, 2.5f),
@@ -308,13 +289,11 @@ public static class GameSceneBuilder
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Lighting 2D (URP): satu global light supaya sprite Lit tampil terang.
         var lightGo = new GameObject("Global Light 2D");
         var light = lightGo.AddComponent<Light2D>();
         light.lightType = Light2D.LightType.Global;
         light.intensity = 1f;
 
-        // --- Player
         var player = CreateSpriteObject("Player", null, a.playerIdle[0], PlayerSpawn, SortPlayer);
         player.tag = "Player";
         var prb = player.AddComponent<Rigidbody2D>();
@@ -330,7 +309,6 @@ public static class GameSceneBuilder
         var playerComp = player.AddComponent<Player>();
         SetFields(playerComp, ("moveSpeed", 6f), ("maxHealth", 3));
 
-        // --- Camera
         var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
         camGo.transform.position = new Vector3(PlayerSpawn.x, PlayerSpawn.y + 1.5f, -10f);
         var cam = camGo.AddComponent<Camera>();
@@ -342,7 +320,6 @@ public static class GameSceneBuilder
         var follow = camGo.AddComponent<CameraFollow>();
         SetFields(follow, ("target", player.transform), ("minBounds", WorldMin), ("maxBounds", WorldMax));
 
-        // --- Game Manager
         var gmGo = new GameObject("GameManager");
         var gm = gmGo.AddComponent<GameManager>();
         SetFields(gm,
@@ -356,7 +333,6 @@ public static class GameSceneBuilder
 
         EditorSceneManager.SaveScene(scene, ScenePath);
 
-        // Masukkan Level1 sebagai scene pertama di Build Settings.
         var scenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(ScenePath, true) };
         foreach (var s in EditorBuildSettings.scenes)
             if (s.path != ScenePath) scenes.Add(s);
@@ -367,15 +343,12 @@ public static class GameSceneBuilder
     {
         var root = new GameObject("Background").transform;
 
-        // Gunung (paling jauh, bergerak paling lambat terhadap layar)
         var mountains = CreateParallaxLayer("Mountains", root, 0.8f, new Vector3(0f, -2f, 0f));
         CreateTiled("Sprite", mountains, a.mountains, new Vector2(200f, 4f), Vector3.zero, SortMountains, 2f);
 
-        // Bukit
         var hills = CreateParallaxLayer("Hills", root, 0.55f, new Vector3(0f, -1.5f, 0f));
         CreateTiled("Sprite", hills, a.hills, new Vector2(200f, 2f), Vector3.zero, SortHills, 2f);
 
-        // Awan
         var clouds = CreateParallaxLayer("Clouds", root, 0.9f, Vector3.zero);
         for (int i = 0; i < 18; i++)
         {
@@ -399,16 +372,13 @@ public static class GameSceneBuilder
     {
         var world = new GameObject("World").transform;
 
-        // Tanah
         var ground = new GameObject("Ground").transform;
         ground.SetParent(world, false);
         foreach (var g in GroundSegments) CreateGround(ground, a, g.x, g.y, g.z, -6f);
 
-        // Dinding tak terlihat di ujung kiri & kanan world
         CreateWall(world, "Wall_Left", WorldMin.x - 0.5f);
         CreateWall(world, "Wall_Right", WorldMax.x + 0.5f);
 
-        // Platform one-way (bisa dilompati dari bawah)
         var platforms = new GameObject("Platforms").transform;
         platforms.SetParent(world, false);
         for (int i = 0; i < Platforms.Length; i++)
@@ -427,13 +397,11 @@ public static class GameSceneBuilder
             eff.surfaceArc = 160f;
         }
 
-        // Dekorasi
         var decor = new GameObject("Decor").transform;
         decor.SetParent(world, false);
         foreach (var b in Bushes) CreateSpriteObject("Bush", decor, a.bush, new Vector3(b.x, b.y - 0.1f, 0f), SortDecor);
         foreach (var t in Trees) CreateSpriteObject("Tree", decor, a.tree, new Vector3(t.x, t.y - 0.1f, 0f), SortDecor - 1);
 
-        // Consumables
         var items = new GameObject("Consumables").transform;
         items.SetParent(world, false);
         foreach (var c in Coins)
@@ -446,7 +414,6 @@ public static class GameSceneBuilder
         foreach (var s in SpeedBoosts)
             SetFields(CreateConsumable<SpeedBoost>("SpeedBoost", items, a.bolt, s, 0.4f).GetComponent<SpeedBoost>(), ("scoreValue", 25));
 
-        // Musuh
         var enemies = new GameObject("Enemies").transform;
         enemies.SetParent(world, false);
         for (int i = 0; i < Enemies.Length; i++)
@@ -466,7 +433,6 @@ public static class GameSceneBuilder
             SetFields(enemy, ("maxHealth", 1), ("moveSpeed", 1.6f), ("patrolDistance", e.z), ("startMovingRight", i % 2 == 0));
         }
 
-        // Finish
         var goal = CreateSpriteObject("Goal", world, a.flag, new Vector3(GoalPosition.x, GoalPosition.y, 0f), SortItems);
         var gcol = goal.AddComponent<BoxCollider2D>();
         gcol.size = new Vector2(1f, 2f);
@@ -506,8 +472,6 @@ public static class GameSceneBuilder
         return go;
     }
 
-    // ================================================================ HELPERS
-
     static GameObject CreateSpriteObject(string name, Transform parent, Sprite sprite, Vector3 position, int sortingOrder)
     {
         var go = new GameObject(name);
@@ -533,7 +497,6 @@ public static class GameSceneBuilder
         sr.sortingOrder = sortingOrder;
     }
 
-    /// <summary>Isi field [SerializeField] private lewat SerializedObject.</summary>
     static void SetFields(Object target, params (string name, object value)[] fields)
     {
         var so = new SerializedObject(target);

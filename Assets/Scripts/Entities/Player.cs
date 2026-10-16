@@ -1,12 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// [KRITERIA: Moving Character + Class Inheritance]
-/// Karakter yang dikendalikan pemain. Turunan dari Entity.
-/// Fitur: jalan kiri/kanan, lompat (coyote time + jump buffer + tinggi lompatan variabel),
-/// knockback saat kena musuh, invincibility sementara, speed boost, dan respawn saat jatuh.
-/// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class Player : Entity
 {
@@ -73,9 +67,7 @@ public class Player : Entity
         inputX = InputReader.Horizontal;
         CheckGround();
 
-        // Coyote time: masih boleh lompat sesaat setelah meninggalkan pijakan.
         coyoteCounter = isGrounded ? coyoteTime : coyoteCounter - Time.deltaTime;
-        // Jump buffer: tombol lompat yang ditekan sedikit sebelum mendarat tetap dihitung.
         jumpBufferCounter = InputReader.JumpPressed ? jumpBufferTime : jumpBufferCounter - Time.deltaTime;
 
         if (jumpBufferCounter > 0f && coyoteCounter > 0f && controlLockTimer <= 0f)
@@ -85,7 +77,6 @@ public class Player : Entity
             coyoteCounter = 0f;
         }
 
-        // Lepas tombol lompat lebih awal = lompatan lebih pendek.
         if (isJumping && !InputReader.JumpHeld && rb.linearVelocity.y > 0f)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, rb.linearVelocity.y * jumpCutMultiplier);
@@ -111,7 +102,6 @@ public class Player : Entity
             return;
         }
 
-        // Selama knockback, kontrol horizontal dikunci sebentar.
         if (controlLockTimer > 0f) return;
 
         rb.linearVelocity = new Vector2(inputX * CurrentMoveSpeed, rb.linearVelocity.y);
@@ -127,7 +117,6 @@ public class Player : Entity
         {
             if (hit != bodyCollider) { touching = true; break; }
         }
-        // Tidak dianggap menapak saat sedang naik (misal menembus one-way platform).
         isGrounded = touching && rb.linearVelocity.y <= 0.1f;
     }
 
@@ -155,13 +144,11 @@ public class Player : Entity
 
     void UpdateVisuals()
     {
-        // Warna kebiruan saat speed boost, berkedip saat invincible.
         Color color = speedBoostTimer > 0f ? new Color(0.7f, 0.95f, 1f) : Color.white;
         if (IsInvincible && Mathf.Repeat(Time.time * 12f, 1f) > 0.5f) color.a = 0.3f;
         spriteRenderer.color = color;
     }
 
-    /// <summary>[KRITERIA: Animation] Mengirim parameter ke Animator Controller.</summary>
     void UpdateAnimator()
     {
         if (animator == null || animator.runtimeAnimatorController == null) return;
@@ -177,7 +164,6 @@ public class Player : Entity
         if (!IsDead) invincibleTimer = invincibleDuration;
     }
 
-    /// <summary>Damage dengan knockback menjauh dari sumber damage.</summary>
     public void TakeDamage(int amount, Vector2 sourcePosition)
     {
         if (IsInvincible || IsDead || isFrozen) return;
@@ -191,7 +177,6 @@ public class Player : Entity
         isJumping = false;
     }
 
-    /// <summary>Dipanggil Enemy saat diinjak: player memantul ke atas.</summary>
     public void Bounce()
     {
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce * 0.75f);
@@ -199,14 +184,12 @@ public class Player : Entity
         coyoteCounter = 0f;
     }
 
-    /// <summary>Efek consumable SpeedBoost.</summary>
     public void ApplySpeedBoost(float multiplier, float duration)
     {
         speedMultiplier = Mathf.Max(1f, multiplier);
         speedBoostTimer = Mathf.Max(speedBoostTimer, duration);
     }
 
-    /// <summary>Hentikan kontrol (dipakai saat menang).</summary>
     public void Freeze()
     {
         isFrozen = true;
@@ -215,7 +198,6 @@ public class Player : Entity
 
     void FallOutOfWorld()
     {
-        // Jatuh ke jurang selalu mengurangi 1 HP, lalu respawn di titik awal.
         invincibleTimer = 0f;
         TakeDamage(1);
         if (IsDead) return;
